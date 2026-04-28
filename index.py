@@ -1,3 +1,6 @@
+# Made by IST Technology    
+# Telegram: @ISToffical
+#GitHub: AlMatCod
 import torch
 from pathlib import Path
 from PIL import Image
