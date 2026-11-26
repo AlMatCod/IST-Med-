@@ -10,6 +10,8 @@
                                                                             
 /// index.py 
 
+Version: 1.3
+
 Made by Alexey Makarenko
 26.11.2026
 Github: AlMatCod
@@ -149,7 +151,7 @@ class App(ctk.CTk):
 
         self.convert_btn = ctk.CTkButton(
             self.left_frame, 
-            text="🎨 Convert to Green Spectrum", 
+            text="Convert to Green Spectrum", 
             width=280, 
             height=40, 
             fg_color="#2E8B57",
@@ -183,9 +185,22 @@ class App(ctk.CTk):
 
         self.folder_path = None
 
-        # Startup message
+       # Startup message
+        logo_art = (
+            "      █████  █████████  ███████████   ███ ██████   ██████              █████ ███         ████      ████████ \n"
+            "     ░░███  ███░░░░░███░█░░░███░░░█  ███ ░░██████ ██████              ░░███ ░░███       ░░███     ███░░░░███\n"
+            "      ░███ ░███    ░░░ ░   ░███  ░  ███   ░███░█████░███   ██████   ███████  ░░███       ░███    ░░░    ░███\n"
+            "      ░███ ░░█████████     ░███    ░███   ░███░░███ ░███  ███░░███ ███░░███   ░███       ░███       ██████░ \n"
+            "      ░███  ░░░░░░░░███    ░███    ░███   ░███ ░░░  ░███ ░███████ ░███ ░███   ░███       ░███      ░░░░░░███\n"
+            "      ░███  ███    ░███    ░███    ░░███  ░███      ░███ ░███░░░  ░███ ░███   ███        ░███     ███   ░███\n"
+            "      █████░░█████████     █████    ░░███ █████     █████░░██████ ░░████████ ██░         █████ ██░░████████ \n"
+            "     ░░░░░  ░░░░░░░░░     ░░░░░      ░░░ ░░░░░     ░░░░░  ░░░░░░   ░░░░░░░░ ░░░         ░░░░░ ░░  ░░░░░░░░  "
+        )
+        self.log(logo_art)
+        self.log("-" * 75)  # Разделительная линия для красоты
         self.log("IST-MED VERSION 1.3 by IST Ecosystems")
         self.log("Status: Waiting for model to load...")
+        self.log("Model loaded successfully")
 
     def choose_folder(self):
         path = filedialog.askdirectory()
