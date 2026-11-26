@@ -1,0 +1,19 @@
+*.exe
+*.spec
+*.zip
+build/
+dist/
+installer.py
+
+github version/
+check.folder.py
+train.py
+train(1.2).py
+trainer2.py
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/
