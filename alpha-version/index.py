@@ -24,9 +24,9 @@ from tkinter import filedialog, messagebox, Scrollbar
 import threading
 import os
 
-# --- НАСТРОЙКИ ---
-MODEL_PATH = "model_best.pth"  # Убедитесь, что файл называется так же, как скачанный
-IMG_SIZE = 256                     # Размер, на котором обучали (важно!)
+# --- SETTINGS ---
+MODEL_PATH = "model_best.pth"  
+IMG_SIZE = 256                     
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 model = None
@@ -34,12 +34,11 @@ classes = None
 model_loaded = threading.Event()
 
 def load_model():
-    """Загрузить модель в фоне."""
+    """Load model in background thread."""
     global model, classes
     try:
-        # Проверка существования файла
         if not Path(MODEL_PATH).exists():
-            raise FileNotFoundError(f"Файл {MODEL_PATH} не найден!")
+            raise FileNotFoundError(f"File {MODEL_PATH} not found!")
             
         ckpt = torch.load(MODEL_PATH, map_location=device)
         classes = ckpt["classes"]
@@ -57,10 +56,10 @@ def load_model():
         model_loaded.set()
         print("Failed to load model:", e)
 
-# Запуск загрузки модели в отдельном потоке
+# Start background model loading
 threading.Thread(target=load_model, daemon=True).start()
 
-# --- ТРАНСФОРМАЦИИ ДЛЯ МОДЕЛИ (Строгие, как при обучении) ---
+# --- MODEL TRANSFORMS ---
 tf_predict = transforms.Compose([
     transforms.Resize(IMG_SIZE + 32),
     transforms.CenterCrop(IMG_SIZE),
@@ -68,28 +67,23 @@ tf_predict = transforms.Compose([
     transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
 ])
 
-# --- ФУНКЦИЯ КОНВЕРТАЦИИ В ЗЕЛЕНЫЙ СПЕКТР ---
-# Замените старую функцию convert_to_green на эту улучшенную версию
+# --- GREEN SPECTRUM CONVERSION ---
 def convert_to_green(img_path, save_path):
     """
-    Улучшенная конвертация:
-    1. Делает Ч/Б.
-    2. Применяет эквализацию гистограммы (улучшает контраст легких).
-    3. Накладывает мягкий зеленый оттенок, сохраняя структуру.
+    Converted X-ray format:
+    1. Grayscale conversion.
+    2. Histogram contrast enhancement.
+    3. Soft green color tint application while maintaining structure.
     """
     try:
         img = Image.open(img_path)
         
-        # 1. Перевод в оттенки серого
         gray = ImageOps.grayscale(img)
         
-        # 2. УЛУЧШЕНИЕ КОНТРАСТА (Важно для рентгена!)
-        # Это вытягивает детали из темных областей, как на реальных снимках
         from PIL import ImageEnhance
         enhancer = ImageEnhance.Contrast(gray)
-        gray = enhancer.enhance(1.2) # Немного увеличиваем контраст
+        gray = enhancer.enhance(1.2)
         
-        # 3. Создаем RGB изображение
         width, height = gray.size
         green_img = Image.new('RGB', (width, height))
         
@@ -97,16 +91,10 @@ def convert_to_green(img_path, save_path):
         new_data = []
         
         for pixel in gray_data:
-            # ВАРИАНТ 2: Мягкий зеленый оттенок
-            # Вместо (0, pixel, 0) делаем (pixel*0.1, pixel, pixel*0.1)
-            # Это дает зеленый цвет, но сохраняет немного красного и синего каналов
-            # для естественности, к которой модель могла привыкнуть косвенно.
-            
             r = int(pixel * 0.15)
             g = pixel
             b = int(pixel * 0.15)
             
-            # Ограничиваем значения 0-255
             r = min(255, max(0, r))
             b = min(255, max(0, b))
             
@@ -125,23 +113,23 @@ ctk.set_default_color_theme("dark-blue")
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.title("ISTmed - AI Diagnostics")
+        self.title("IST-Med - AI Diagnostics")
         self.geometry("1100x650")
         self.resizable(False, False)
 
-        # Основной фрейм
+        # Main frame
         self.main_frame = ctk.CTkFrame(self)
         self.main_frame.pack(fill="both", expand=True, padx=10, pady=10)
 
-        # Левая панель
+        # Left panel
         self.left_frame = ctk.CTkFrame(self.main_frame, width=320)
         self.left_frame.pack(side="left", fill="y", padx=(0,10), pady=5)
 
-        # Правая панель (Логи)
+        # Right panel (Logs)
         self.right_frame = ctk.CTkFrame(self.main_frame)
         self.right_frame.pack(side="right", fill="both", expand=True, pady=5)
 
-        # Логотип
+        # Logo
         try:
             pil_img = Image.open("logo.png")
             ctk_img = ctk.CTkImage(pil_img, size=(105, 100))
@@ -151,34 +139,33 @@ class App(ctk.CTk):
             self.logo_label = ctk.CTkLabel(self.left_frame, text="IST-MED", font=("Arial", 20, "bold"))
         self.logo_label.pack(pady=10)
 
-        # Заголовок
-        self.header = ctk.CTkLabel(self.left_frame, text="Панель управления", font=("Arial", 16))
+        # Header
+        self.header = ctk.CTkLabel(self.left_frame, text="Control Panel", font=("Arial", 16))
         self.header.pack(pady=(0,15))
 
-        # Кнопки
-        self.folder_btn = ctk.CTkButton(self.left_frame, text="📁 Выбрать папку", width=280, height=40, command=self.choose_folder)
+        # Buttons
+        self.folder_btn = ctk.CTkButton(self.left_frame, text="📁 Select Folder", width=280, height=40, command=self.choose_folder)
         self.folder_btn.pack(pady=(0,10))
 
-        # НОВАЯ КНОПКА: Преобразовать
         self.convert_btn = ctk.CTkButton(
             self.left_frame, 
-            text="🎨 Преобразовать в зеленый спектр", 
+            text="🎨 Convert to Green Spectrum", 
             width=280, 
             height=40, 
-            fg_color="#2E8B57", # Зеленый цвет кнопки
+            fg_color="#2E8B57",
             hover_color="#3CB371",
             command=self.run_convert
         )
         self.convert_btn.pack(pady=(0,10))
 
-        self.check_btn = ctk.CTkButton(self.left_frame, text="🔍 Проверить изображения", width=280, height=40, command=self.run_check)
+        self.check_btn = ctk.CTkButton(self.left_frame, text="🔍 Check Images", width=280, height=40, command=self.run_check)
         self.check_btn.pack(pady=(0,20))
 
-        self.folder_label = ctk.CTkLabel(self.left_frame, text="Папка не выбрана", wraplength=280, font=("Arial", 10))
+        self.folder_label = ctk.CTkLabel(self.left_frame, text="No folder selected", wraplength=280, font=("Arial", 10))
         self.folder_label.pack(pady=(0,20))
 
-        # Новости
-        self.news_label = ctk.CTkLabel(self.left_frame, text="Новости медицины:", font=("Arial", 14))
+        # News
+        self.news_label = ctk.CTkLabel(self.left_frame, text="IST Ecosystems News:", font=("Arial", 14))
         self.news_label.pack(pady=(10,5))
 
         self.news_box = ctk.CTkTextbox(self.left_frame, width=280, height=200)
@@ -186,7 +173,7 @@ class App(ctk.CTk):
         self.news_box.configure(state="disabled", font=("Arial", 10), wrap="word")
         self.load_news()
 
-        # Логи справа
+        # Logs on the right
         self.log_box = ctk.CTkTextbox(self.right_frame)
         self.log_box.pack(side="left", fill="both", expand=True)
 
@@ -196,16 +183,16 @@ class App(ctk.CTk):
 
         self.folder_path = None
 
-        # Стартовое сообщение
-        self.log("IST-MED VERSION 1.2 by IST Technology")
-        self.log("Статус: Ожидание загрузки модели...")
+        # Startup message
+        self.log("IST-MED VERSION 1.2 by IST Ecosystems")
+        self.log("Status: Waiting for model to load...")
 
     def choose_folder(self):
         path = filedialog.askdirectory()
         if path:
             self.folder_path = Path(path)
-            self.folder_label.configure(text=f"Выбрано:\n{self.folder_path.name}", font=("Arial", 10, "bold"))
-            self.log(f"✅ Папка выбрана: {self.folder_path}")
+            self.folder_label.configure(text=f"Selected:\n{self.folder_path.name}", font=("Arial", 10, "bold"))
+            self.log(f"✅ Folder selected: {self.folder_path}")
 
     def log(self, text):
         self.log_box.configure(state="normal")
@@ -215,26 +202,24 @@ class App(ctk.CTk):
 
     def run_convert(self):
         if not self.folder_path:
-            messagebox.showerror("Ошибка", "Сначала выберите папку с изображениями!")
+            messagebox.showerror("Error", "Please select an image folder first!")
             return
         
-        # Запуск в потоке, чтобы интерфейс не вис
         threading.Thread(target=self.convert_images_task, daemon=True).start()
 
     def convert_images_task(self):
-        self.log("\n⏳ Запуск преобразования изображений...")
+        self.log("\n⏳ Starting image conversion...")
         files = list(self.folder_path.glob("*.*"))
         valid_exts = {'.jpg', '.jpeg', '.png', '.bmp', '.tiff'}
         images = [f for f in files if f.suffix.lower() in valid_exts]
         
         if not images:
-            self.log("⚠️ Изображения не найдены!")
+            self.log("⚠️ No images found!")
             return
 
-        # Создаем папку для результатов
         output_dir = self.folder_path / "converted_images"
         output_dir.mkdir(exist_ok=True)
-        self.log(f"📂 Папка сохранения: {output_dir}")
+        self.log(f"📂 Output directory: {output_dir}")
 
         count = 0
         for img_path in images:
@@ -244,22 +229,21 @@ class App(ctk.CTk):
                 
                 if convert_to_green(img_path, save_path):
                     count += 1
-                    self.log(f"✅ Обработано: {img_path.name}")
+                    self.log(f"✅ Processed: {img_path.name}")
                 else:
-                    self.log(f"❌ Ошибка: {img_path.name}")
+                    self.log(f"❌ Error processing: {img_path.name}")
             except Exception as e:
-                self.log(f"❌ Сбой: {img_path.name} - {e}")
+                self.log(f"❌ Failed: {img_path.name} - {e}")
         
-        self.log(f"\n🎉 Готово! Преобразовано {count} из {len(images)} изображений.")
-        self.log(f"💡 Совет: Теперь выберите папку 'converted_images' и нажмите 'Проверить'.")
+        self.log(f"\n Done! Converted {count} of {len(images)} images.")
+        self.log(f" Tip: Select the 'converted_images' folder and click 'Check Images'.")
         
-        # Авто-выбор новой папки для удобства
         self.folder_path = output_dir
-        self.folder_label.configure(text=f"Авто-выбор:\n{self.folder_path.name}", font=("Arial", 10, "bold"), text_color="#2E8B57")
+        self.folder_label.configure(text=f"Auto-selected:\n{self.folder_path.name}", font=("Arial", 10, "bold"), text_color="#2E8B57")
 
     def run_check(self):
         if not self.folder_path:
-            messagebox.showerror("Ошибка", "Выберите папку!")
+            messagebox.showerror("Error", "Select a folder!")
             return
         threading.Thread(target=self.check_folder, daemon=True).start()
 
@@ -269,25 +253,24 @@ class App(ctk.CTk):
         images = [f for f in files if f.suffix.lower() in valid_exts]
 
         if not images:
-            self.log("⚠️ В папке нет изображений!")
+            self.log("⚠️ No images in folder!")
             return
 
         if not model_loaded.is_set():
-            self.log("⏳ Модель загружается... Пожалуйста, подождите.")
+            self.log("⏳ Loading model... Please wait.")
             model_loaded.wait(timeout=60)
 
         if model is None:
-            self.log("❌ ОШИБКА: Модель не загружена! Проверьте файл .pth")
+            self.log("❌ ERROR: Model failed to load! Check .pth file.")
             return
 
-        self.log(f"\n🔬 Начало анализа ({len(images)} файлов)...")
-        self.log(f"Классы: {classes}\n")
+        self.log(f"\n🔬 Starting analysis ({len(images)} files)...")
+        self.log(f"Classes: {classes}\n")
 
         for img_path in images:
             try:
                 img = Image.open(img_path).convert("RGB")
                 
-                # Применяем трансформации (Resize, Crop, Normalize)
                 x = tf_predict(img).unsqueeze(0).to(device)
                 
                 with torch.no_grad():
@@ -298,24 +281,26 @@ class App(ctk.CTk):
                 confidence = prob[top_idx] * 100
                 diagnosis = classes[top_idx]
                 
-                # Цветной вывод результата
                 color = "✅" if confidence > 85 else "⚠️"
                 self.log(f"{color} {img_path.name:<25} | {diagnosis:<15} ({confidence:.1f}%)")
                 
             except Exception as e:
                 self.log(f"❌ {img_path.name:<25} | ERROR: {e}")
         
-        self.log("\n🏁 Анализ завершен.")
+        self.log("\n🏁 Analysis completed.")
 
     def load_news(self):
         news_items = [
-            "Версия 1.2: Добавлено авто-преобразование спектра!",
-            "ИИ теперь распознает снимки любого цвета.",
-            "Новые алгоритмы повысили точность диагностики.",
-            "IST Technology лидирует в сфере мед-робототехники."
+            "27.11.2026: Welcome IST(Med) 1.3 & KIMEP AI Conference 2026!",
+            "18.10.2026: #34 team ready for the Post-Tech Hackathon!",
+            "16.09.2026: Statement on IST-Med rights & transition to new C++ image analyzer (IST-One A).",
+            "06.08.2026: IST Technologies officially rebranded to IST Ecosystems.",
+            "17.07.2026: Introduced IST-One — custom AI written from scratch in C++ ",
+            "07.06.2026: IST-Med published on GitHub as an open-source project.",
+            "19.03.2026: New neural network for X-ray analysis announced."
         ]
         self.news_box.configure(state="normal")
-        self.news_box.delete("1.0", "end") # Очистить старые
+        self.news_box.delete("1.0", "end")
         for item in news_items:
             self.news_box.insert("end", "• " + item + "\n\n")
         self.news_box.configure(state="disabled")
@@ -323,3 +308,4 @@ class App(ctk.CTk):
 if __name__ == "__main__":
     app = App()
     app.mainloop()
+
